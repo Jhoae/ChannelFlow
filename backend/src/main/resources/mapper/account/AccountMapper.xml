@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.channelflow.account.AccountMapper">
+    <insert id="insert">
+        INSERT INTO account (public_id, email, display_name, created_at)
+        VALUES (#{userId}, #{email}, #{displayName}, #{createdAt})
+    </insert>
+    <insert id="insertPassword">
+        INSERT INTO password_credential (account_id, password_hash)
+        SELECT id, #{hash} FROM account WHERE public_id = #{userId}
+    </insert>
+    <select id="login" resultType="com.channelflow.account.AccountMapper$Login">
+        SELECT a.public_id AS userId, c.password_hash AS hash
+        FROM account a JOIN password_credential c ON c.account_id = a.id
+        WHERE a.email = #{email} AND a.status = 'ACTIVE'
+    </select>
+    <select id="displayName" resultType="String">
+        SELECT display_name FROM account WHERE public_id = #{userId} AND status = 'ACTIVE'
+    </select>
+    <select id="activeId" resultType="Long">
+        SELECT id FROM account WHERE public_id = #{userId} AND status = 'ACTIVE'
+    </select>
+</mapper>

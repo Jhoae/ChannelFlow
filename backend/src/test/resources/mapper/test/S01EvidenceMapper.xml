@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.channelflow.S01EvidenceMapper">
+    <select id="counts" resultType="com.channelflow.S01EvidenceMapper$Counts">
+        SELECT (SELECT COUNT(*) FROM room) AS rooms,
+               (SELECT COUNT(*) FROM direct_pair) AS pairs,
+               (SELECT COUNT(*) FROM room_member) AS members,
+               (SELECT COUNT(*) FROM room r
+                LEFT JOIN direct_pair p ON p.room_id = r.id
+                WHERE p.room_id IS NULL) AS orphans
+    </select>
+
+    <select id="activeMembers" resultType="int">
+        SELECT COUNT(*)
+        FROM room r
+        JOIN direct_pair p ON p.room_id = r.id
+        JOIN room_member m ON m.room_id = r.id
+        WHERE r.public_id = #{roomId} AND m.status = 'ACTIVE'
+          AND p.low_account_id &lt; p.high_account_id
+          AND m.account_id IN (p.low_account_id, p.high_account_id)
+    </select>
+
+    <update id="deactivate">
+        UPDATE room_member m
+        JOIN room r ON m.room_id = r.id
+        JOIN account a ON m.account_id = a.id
+        SET m.status = 'INACTIVE'
+        WHERE r.public_id = #{roomId} AND a.public_id = #{userId}
+    </update>
+</mapper>

@@ -1,0 +1,54 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.4'
+}
+
+group = 'com.channelflow'
+version = '0.1.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-session-data-redis'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:4.0.1'
+    runtimeOnly 'org.flywaydb:flyway-mysql'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    exclude '**/*IntegrationTest*'
+}
+
+tasks.register('integrationTest', Test) {
+    group = 'verification'
+    description = 'Run against a separate, disposable ChannelFlow MySQL and Redis pair'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    include '**/*IntegrationTest*'
+    outputs.upToDateWhen { false }
+    doFirst {
+        ['DB_PORT', 'DB_PASSWORD', 'REDIS_PORT', 'REDIS_PASSWORD'].each { key ->
+            def value = System.getenv("CF_TEST_${key}")
+            if (!value || (key.endsWith('PORT') && value == System.getenv("CF_${key}"))) {
+                throw new GradleException("Provide isolated CF_TEST_${key}")
+            }
+            environment "CF_${key}", value
+        }
+        environment 'SPRING_PROFILES_ACTIVE', 'local'
+        environment 'CF_INSTANCE_ID', 's01-integration'
+    }
+}

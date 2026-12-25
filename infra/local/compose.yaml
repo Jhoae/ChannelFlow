@@ -1,0 +1,41 @@
+name: channelflow-local
+services:
+  mysql:
+    image: mysql:8.4.10
+    environment:
+      MYSQL_DATABASE: channelflow
+      MYSQL_USER: channelflow
+      MYSQL_PASSWORD: ${CF_DB_PASSWORD:?set CF_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${CF_ROOT_PASSWORD:?set CF_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:${CF_DB_PORT:-13306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u channelflow channelflow -e 'SELECT 1' >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  redis:
+    image: redis:7.4-alpine
+    user: redis
+    tmpfs:
+      - /tmp
+    environment:
+      REDISCLI_AUTH: ${CF_REDIS_PASSWORD:?set CF_REDIS_PASSWORD}
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass "%s"\n' "$$REDISCLI_AUTH" > /tmp/redis.conf
+        exec redis-server /tmp/redis.conf --save "" --appendonly no
+    ports:
+      - "127.0.0.1:${CF_REDIS_PORT:-16379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  mysql-data:

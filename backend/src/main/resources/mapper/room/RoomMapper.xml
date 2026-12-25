@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.channelflow.room.RoomMapper">
+    <resultMap id="visibleRoom" type="com.channelflow.room.RoomMapper$VisibleRoom">
+        <constructor>
+            <arg column="room_id" javaType="String"/>
+            <arg column="peer_user_id" javaType="String"/>
+            <arg column="peer_display_name" javaType="String"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findPairRoomId" resultType="String">
+        SELECT r.public_id
+        FROM direct_pair p JOIN room r ON r.id = p.room_id
+        WHERE p.low_account_id = #{low} AND p.high_account_id = #{high}
+    </select>
+
+    <insert id="insertRoom" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO room (public_id, type, created_at)
+        VALUES (#{publicId}, 'DIRECT', #{createdAt})
+    </insert>
+
+    <insert id="insertPair">
+        INSERT INTO direct_pair (low_account_id, high_account_id, room_id)
+        VALUES (#{pair.low}, #{pair.high}, #{roomId})
+    </insert>
+
+    <insert id="insertMembers">
+        INSERT INTO room_member (room_id, account_id)
+        VALUES (#{roomId}, #{pair.low}), (#{roomId}, #{pair.high})
+    </insert>
+
+    <sql id="visibleDirectRooms">
+        SELECT r.public_id AS room_id, peer.public_id AS peer_user_id,
+               peer.display_name AS peer_display_name
+        FROM account me
+        JOIN room_member mine ON mine.account_id = me.id AND mine.status = 'ACTIVE'
+        JOIN room r ON r.id = mine.room_id AND r.type = 'DIRECT'
+        JOIN direct_pair p ON p.room_id = r.id AND me.id IN (p.low_account_id, p.high_account_id)
+        JOIN account peer ON peer.id = CASE WHEN me.id = p.low_account_id
+                                            THEN p.high_account_id ELSE p.low_account_id END
+        JOIN room_member other_member ON other_member.room_id = r.id
+            AND other_member.account_id = peer.id AND other_member.status = 'ACTIVE'
+        WHERE me.public_id = #{userId} AND me.status = 'ACTIVE' AND peer.status = 'ACTIVE'
+    </sql>
+
+    <select id="listVisible" resultMap="visibleRoom">
+        <include refid="visibleDirectRooms"/>
+        ORDER BY r.id DESC
+    </select>
+
+    <select id="findVisible" resultMap="visibleRoom">
+        <include refid="visibleDirectRooms"/>
+        AND r.public_id = #{roomId}
+    </select>
+</mapper>

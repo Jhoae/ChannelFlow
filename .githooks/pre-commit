@@ -1,0 +1,39 @@
+#!/bin/sh
+# Git runs this from the worktree root. Check the index, not unstaged edits.
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo 'ChannelFlow: Gitleaks가 PATH에 없어 커밋을 차단합니다. docs/automation/security.md 확인' >&2
+    exit 127
+fi
+
+# Only the reviewed default rules are permitted in this repository.
+if [ -n "$GITLEAKS_CONFIG" ] || [ -n "$GITLEAKS_CONFIG_TOML" ] ||
+   [ -e .gitleaks.toml ] || [ -e .gitleaksignore ]; then
+    echo 'ChannelFlow: Gitleaks 사용자 설정·예외 목록 검토 전에는 커밋할 수 없습니다.' >&2
+    exit 2
+fi
+
+if ! git diff --cached --no-ext-diff --name-only >/dev/null 2>&1; then
+    echo 'ChannelFlow: Git 스테이징 검사 실패로 커밋을 차단합니다.' >&2
+    exit 2
+fi
+
+# Ignore rules alone cannot protect files already present in the index.
+if ! ignored=$(git ls-files --cached --ignored --exclude-standard 2>/dev/null); then
+    echo 'ChannelFlow: 제외 경로 검사 실패로 커밋을 차단합니다.' >&2
+    exit 2
+fi
+if [ -n "$ignored" ]; then
+    echo 'ChannelFlow: Git 제외 대상이 인덱스에 있어 커밋을 차단합니다. git ls-files -ci --exclude-standard 확인' >&2
+    exit 2
+fi
+
+# Never forward potential secrets or raw diagnostics to the terminal/CI.
+gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow \
+    --no-banner --no-color --exit-code 10 >/dev/null 2>&1
+status=$?
+case "$status" in
+    0) exit 0 ;;
+    10) echo 'ChannelFlow: 비밀값 의심. 커밋 차단. docs/automation/security.md 6절 확인' >&2 ;;
+    *) echo 'ChannelFlow: Gitleaks 검사 오류로 커밋을 차단합니다.' >&2 ;;
+esac
+exit "$status"

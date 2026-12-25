@@ -1,0 +1,73 @@
+server:
+  address: 127.0.0.1
+  port: 18080
+  servlet:
+    session:
+      timeout: ${CF_SESSION_TIMEOUT:30m}
+      cookie:
+        name: CF_SESSION
+        path: /
+        same-site: strict
+        http-only: true
+        secure: true
+        max-age: -1
+    encoding:
+      charset: UTF-8
+  tomcat:
+    max-http-form-post-size: 16KB
+
+spring:
+  application:
+    name: channelflow
+  datasource:
+    url: jdbc:mysql://127.0.0.1:${CF_DB_PORT:13306}/channelflow?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    username: channelflow
+    password: ${CF_DB_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: ${CF_REDIS_PORT:16379}
+      password: ${CF_REDIS_PASSWORD}
+      connect-timeout: 1s
+      timeout: 2s
+  session:
+    redis:
+      namespace: channelflow:session
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  mvc:
+    log-resolved-exception: false
+  web:
+    resources:
+      add-mappings: false
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+
+cf:
+  instance: ${CF_INSTANCE_ID}
+  limits:
+    signup: 10
+    login: 20
+    direct: 60
+
+logging:
+  pattern:
+    level: "[${CF_INSTANCE_ID}] %5p"
+  level:
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    org.springframework.data.redis.listener.RedisMessageListenerContainer: ERROR
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
