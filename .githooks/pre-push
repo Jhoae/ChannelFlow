@@ -1,0 +1,47 @@
+#!/bin/sh
+# Git supplies one line per ref on stdin. Never read credentials or print scanner output.
+stop() {
+    echo "ChannelFlow: $1. 푸시 차단. docs/automation/security.md 3절 확인" >&2
+    exit "$2"
+}
+
+command -v gitleaks >/dev/null 2>&1 || stop 'PATH에 Gitleaks 없음' 127
+if [ -n "$GITLEAKS_CONFIG" ] || [ -n "$GITLEAKS_CONFIG_TOML" ] ||
+   [ -e .gitleaks.toml ] || [ -e .gitleaksignore ]; then
+    stop '사용자 설정·예외 검토 필요' 2
+fi
+
+export GIT_NO_REPLACE_OBJECTS=1
+[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] || stop '불완전한 이력' 2
+ignored=$(git ls-files -ci --exclude-standard 2>/dev/null) || stop '제외 경로 검사 오류' 2
+[ -z "$ignored" ] || stop '추적 중인 제외 경로' 2
+
+scan() {
+    gitleaks "$@" --no-banner --no-color --redact --ignore-gitleaks-allow --exit-code 10 >/dev/null 2>&1
+    status=$?
+    case "$status" in
+        0) return 0 ;;
+        10) stop '비밀값 의심' 10 ;;
+        *) stop 'Gitleaks 검사 오류' "$status" ;;
+    esac
+}
+
+# Include explicit source commits even when HEAD is detached or a raw SHA was supplied.
+revisions="--all --full-history --root -m"
+while read -r local_ref oid remote_ref remote_oid extra; do
+    [ -n "$remote_oid" ] && [ -z "$extra" ] || stop '잘못된 ref 입력' 2
+    case "$oid" in ''|*[!0-9a-f]*) stop '잘못된 객체 ID' 2 ;; esac
+    case "${#oid}" in 40|64) ;; *) stop '불완전한 객체 ID' 2 ;; esac
+    case "$oid" in *[!0]*) ;; *) continue ;; esac
+    case "$remote_ref" in refs/heads/*) ;; *) stop '브랜치 이외 전송은 별도 검토 필요' 2 ;; esac
+    [ "$(git cat-file -t "$oid" 2>/dev/null)" = commit ] || stop '커밋 확인 실패' 2
+    revisions="$revisions $oid"
+done
+
+# git log --patch alone is not a review of author details or commit messages.
+# Only fixed flags and validated hex IDs above are split into separate arguments.
+metadata=$(git log --format='%an%n%ae%n%cn%n%ce%n%B' $revisions 2>/dev/null) || stop '이력 조회 오류' 2
+[ -n "$metadata" ] || stop '검사할 이력 없음' 2
+printf '%s\n' "$metadata" | scan stdin || exit "$?"
+unset metadata
+scan git --log-opts="$revisions" .

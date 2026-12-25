@@ -10,6 +10,7 @@
 
 ## 현재 인계
 
+- [SEC-01 · 공개·전송 검증 기록](work/SEC-01-publication.md) · [반복할 보안 절차](automation/security.md#공개와-전송). 공개 전환은 계정 전체나 다른 저장소에 적용하지 않는다.
 - **로컬 보안 환경 · 설정 및 격리 검증 통과** — [최초 준비](automation/security.md#최초-준비) 후 [S01 첫 커밋 점검](troubleshooting.md#ts-011--s01-첫-커밋-전-경로-보호-점검)에서 제외·유지 경로 63건, 격리 훅 11건의 판정이 예상과 일치했다. 복제 시 훅 경로는 [별도 설정](automation/security.md#새-환경-준비-및-재확인)이 필요하다.
 - [제품 결정](project/decisions.md): MyBatis 단독, NGINX, Jenkins, 가입 이후 기록, 두 종류의 읽음 표시, 변경 버전·삭제 표시, 이메일·Google 로그인. 웹 로그인은 Redis 공유 세션으로 유지하며 Google 신원 증명과 LiveKit 참가에는 각각 전용 JWT를 사용한다.
 - [단일·다중 서버 구조와 데이터 소유권](project/architecture.md), [메시지 한 건의 처리·장애 복구](project/message-flow.md)는 3차 설계다. 순서와 완료 조건은 아래 5차 계획을 기준으로 한다. 경로·테이블·세부 정책과 처리 한도는 구현 증거가 아니다.

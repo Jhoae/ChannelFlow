@@ -1,5 +1,6 @@
 /gradlew text eol=lf
 /backend/gradlew text eol=lf
 /.githooks/pre-commit text eol=lf
+/.githooks/pre-push text eol=lf
 *.bat text eol=crlf
 *.jar binary

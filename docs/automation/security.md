@@ -48,6 +48,22 @@ Git 푸시(3절)와 Docker 이미지 푸시(4.1절)는 별도 검사다. 로컬�
 3. `git rev-parse --git-path hooks/pre-commit`이 `.githooks/pre-commit`인지, `test -x .githooks/pre-commit`과 `sh -n .githooks/pre-commit`이 성공하는지 확인한다. `git hook run pre-commit`으로 현재 인덱스를 검사하고 위 격리 검증과 구분한다. 별도 규칙 환경 변수나 루트 `.gitleaks.toml`·`.gitleaksignore`가 있으면 현재 훅은 차단한다.
 4. 첫 커밋 전에는 이력 검사가 비어 있을 수 있다. 1절에 따라 미추적 원본과 승인된 후보를 별도 검사하고 2절에서 실제 스테이징을 다시 검사한다. **훅과 .gitignore는 수동 검토, 푸시 보호, Docker 빌드 입력 검사 또는 이력 검사를 대신하지 않는다.**
 
+## 공개와 전송
+
+[SEC-01 실행 기록](../work/SEC-01-publication.md)은 한 번의 결과다. 아래는 매번 반복할 순서이며 1~6절을 대체하지 않는다.
+
+1. **권한:** 개발·테스트·로컬 CI에 장기 AWS 키를 부여하지 않는다. 향후 승인 환경만 서비스별 임시 역할을 쓴다.
+2. **보관:** 실제 설정은 저장소 밖에 둔다. 공개 전 전체 이력의 메시지·파일명·내용·이미지·실행 기록·작성자와 커미터를 점검한다. 개인 이메일 대신 [계정에 맞는 noreply](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference)를 저장소에만 설정한다. 이력 변경은 별도 승인 후 수행한다.
+3. **경로:** 1절의 제외·추적 검사를 양방향으로 한다. 환경 예시, 마이그레이션, 잠금 파일, 바이너리는 자동 검출에만 의존하지 않는다.
+4. **커밋:** 2절의 [pre-commit](../../.githooks/pre-commit) 검증. 저장소 복제 시 검토한 두 훅이 모두 실행 가능하고 실제 hooksPath와 일치해야 한다.
+5. **전송:** 3절과 [pre-push](../../.githooks/pre-push) 검증. 브랜치의 실제 전송 객체와 모든 로컬 참조의 전체 변경 이력, 커밋 설명·작성자·커미터를 Gitleaks로 검사한다. 얕은 복제·도구 누락·예외 설정·검사 오류도 중단한다. 태그 등 브랜치 외 객체 추가는 자동 허용하지 않는다. 바이너리, 개인정보, 목적지와 브랜치 등 승인 범위는 별도로 검토한다.
+6. **공개와 차단:** 소유자·정확한 저장소·권한·요금·내용과 [공개 영향](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)을 확인한다. 공개로 전환하면 누구나 내려받을 수 있고 다시 비공개로 바꿔도 복제본을 회수할 수 없다. 첫 공개는 빈 원격만 먼저 전환하고, 본문을 보내기 전 7번 스캔과 [저장소 Push Protection](https://docs.github.com/en/code-security/concepts/secret-security/push-protection)을 순서대로 활성화·재조회한다.
+7. **탐지:** [Secret Scanning](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/detect-secret-leaks/enable-secret-scanning)은 알려진 형식으로 탐지한다. 실제 키나 변수 목록을 등록하지 않는다. [대용량·형식 제한](https://docs.github.com/en/code-security/reference/secret-security/secret-scanning-scope)이 있다. [공개 저장소 무료 범위](https://github.com/security/plans)에서만 사용한다. Dependabot 경고·보안 업데이트는 의존성용이며 자동 병합하지 않는다. 전송 후 원격 해시·기본 브랜치·보호 설정과 경고를 확인한다. 경고 0건은 스캔 완료 증명이 아니다.
+8. **향후 Jenkins:** 4.2절의 격리된 실행 환경에서 전체 이력을 다시 검사한다. 푸시 전 차단을 대체하지 않는다.
+9. **향후 AWS:** 4~5절 승인과 최소 권한·비용 알림·회수 확인이 모두 필요하다. 공개 저장소 운영 자체에 AWS가 필요하지 않다.
+
+**차단 검증 방법:** 파일 프로토콜만 허용한 임시 Git 작업본과 빈 로컬 수신 저장소를 사용한다. 외부 원격과 실제 자격증명 없이 실행 경로가 같은 훅으로 정상 푸시, 모의 패턴(직접 전송하는 커밋·중간에 추가 후 삭제·커밋 메시지), 스캐너 누락·실패·대체 설정을 시험한다. 실패 시 출력에 원문이 없고 수신 참조·객체가 변경되지 않았는지 확인한다. 시험 자료를 정리한다. GitHub는 설정·경고와 정상 전송을 확인하며 모의 패턴을 공개하지 않는다. 드라이런만으로 원격 거부를 검증했다고 기록하지 않는다.
+
 ## 1. 파일 추가 전 — .gitignore와 원본
 
 - [ ] 요청과 Git 권한, 저장소·브랜치·기존 변경을 확인한다. `git status --short --branch --untracked-files=all`로 신규 경로를 살핀다. Git에 추가하기 전부터 실제 비밀은 저장소 밖에 둔다.
